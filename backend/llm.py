@@ -131,10 +131,14 @@ def call_with_code(parts: list, prompt: str) -> tuple[dict, bool]:
 
 
 def _groq_json(prompt: str) -> dict:
-    client = groq.Groq(api_key=os.getenv("GROQ_API_KEY"), timeout=TIMEOUT_S, max_retries=1)
+    client = groq.Groq(api_key=os.getenv("GROQ_API_KEY"), timeout=TIMEOUT_S, max_retries=0)
+    # WHY no SDK retry: on 429 it waits up to a minute; falling back to Gemini is faster.
+    model = os.getenv("GROQ_MODEL") or "openai/gpt-oss-120b"
+    # Low reasoning effort spends fewer of the per-minute tokens and answers sooner.
+    extra = {"reasoning_effort": "low"} if "gpt-oss" in model else {}
     try:
         reply = client.chat.completions.create(
-            model=os.getenv("GROQ_MODEL") or "openai/gpt-oss-120b",
+            model=model, **extra,
             messages=[{"role": "user", "content": prompt}],
             response_format={"type": "json_object"}, temperature=0.2)
     except groq.RateLimitError as exc:

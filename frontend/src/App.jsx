@@ -4,6 +4,7 @@ import PdfPane from './components/PdfPane.jsx'
 import SelectionChip from './components/SelectionChip.jsx'
 import Tabs from './components/Tabs.jsx'
 import UploadBar from './components/UploadBar.jsx'
+import { useDoc } from './context/DocContext.jsx'
 
 function Banner({ health, error, onRetry }) {
   const message = error
@@ -22,10 +23,11 @@ function Banner({ health, error, onRetry }) {
 export default function App() {
   const [health, setHealth] = useState(null)
   const [error, setError] = useState(null)
+  const { setKeyPresent } = useDoc()
 
   const checkHealth = useCallback(() => {
     getHealth()
-      .then((result) => { setHealth(result); setError(null) })
+      .then((result) => { setHealth(result); setKeyPresent(!!result.key_present); setError(null) })
       .catch((err) => setError(err.message))
   }, [])
   useEffect(checkHealth, [checkHealth])

@@ -8,9 +8,11 @@ from fastapi import FastAPI, File, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 from starlette.exceptions import HTTPException
 
 import analysis
+import assist
 import llm
 import pdf_utils
 import store
@@ -25,6 +27,27 @@ app.add_middleware(
 locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
 
 
+class Selection(BaseModel):
+    type: str = "none"
+    text: str | None = None
+    image_b64: str | None = None
+    page: int = 1
+
+
+class AskBody(BaseModel):
+    doc_id: str
+    question: str
+    selection: Selection = Selection()
+    level: str = "intermediate"
+    history: list[dict] = []
+
+
+class ExplainBody(BaseModel):
+    doc_id: str
+    selection: Selection = Selection()
+    level: str = "intermediate"
+
+
 def error(status: int, code: str, message: str) -> JSONResponse:
     return JSONResponse({"error": message, "code": code}, status_code=status)
 
@@ -36,7 +59,7 @@ async def app_error(_: Request, exc: AppError):
 
 @app.exception_handler(RequestValidationError)
 async def invalid_request(_: Request, exc: RequestValidationError):
-    return error(422, "BAD_PDF", "Invalid request. Upload a PDF in the 'file' field.")
+    return error(422, "BAD_PDF", "Invalid request. Check the file or fields that were sent.")
 
 
 @app.exception_handler(HTTPException)
@@ -100,3 +123,13 @@ async def analyze(doc_id: str):
         if complete:
             store.save_cache(doc_id, result)
         return result
+
+
+@app.post("/api/ask")
+async def ask(body: AskBody):
+    return await assist.ask(body.doc_id, body.question, body.selection.model_dump(), body.level, body.history)
+
+
+@app.post("/api/explain")
+async def explain(body: ExplainBody):
+    return await assist.explain(body.doc_id, body.selection.model_dump(), body.level)

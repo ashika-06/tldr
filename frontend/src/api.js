@@ -41,3 +41,9 @@ export const importAnalysis = (data, docId) =>
 
 // POST /api/analyze/{doc_id} -> Analysis
 export const analyzeDoc = (docId) => request(`/analyze/${encodeURIComponent(docId)}`, { method: 'POST' })
+
+// POST /api/ask -> Answer + provider
+export const askQuestion = (body) => postJson('/ask', body)
+
+// POST /api/explain -> Answer + provider
+export const explainSelection = (body) => postJson('/explain', body)
