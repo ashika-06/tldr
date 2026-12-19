@@ -61,9 +61,9 @@ async def _decode(context: str, image: bytes | None) -> tuple[dict, dict | None,
             raise
     # Code could not run: still explain the equation, with no numbers.
     if image:
-        data, provider, _ = await llm.figure_json(image, prompts.equation(context))
+        data, provider, _ = await llm.figure_json(image, prompts.equation_no_code(context), skip_gemini=True)
     else:
-        data, provider = await llm.small_json(prompts.equation(context))
+        data, provider = await llm.small_json(prompts.equation_no_code(context))
     return data, None, provider
 
 

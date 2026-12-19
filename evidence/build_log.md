@@ -86,3 +86,10 @@ JSON errors without stack traces.
 - **Analysis pass FAILED: TIMEOUT (Gemini 504) on pass 1**, both today's runs (13:33, 13:53). No coverage, quote %,
   steps % or per-pass latency. **Analysing a NEW paper currently does not work**; only saved analyses load.
   Likely cause: the whole-PDF call exceeds the 90 s limit. Not changed (outside the requested fixes).
+
+## Figure, equation and trace fallbacks (about 14:00-14:40)
+- Qwen rejected requests over its free limits (7000 input, 1000 output tokens a minute): pacing and reply size capped.
+- Image equation fallback was told to run Python, which it cannot: it now has a no-code prompt.
+- Groq answering "not applicable" without running code no longer fails the step.
+- Tests: 41 passed, 1 skipped. Last full trace: 4 steps computed, 5 not applicable, 1 failed, about 7 minutes.
+- Still open: analysing a new paper times out on gemini-3.5-flash.

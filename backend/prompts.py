@@ -128,7 +128,7 @@ Use random seed 42, round to 3 decimals, tables and matrices at most 8x8. If the
 compute a tiny toy version and set "simulated": true. Show NaN or division by zero honestly.
 The LAST line your code prints must be exactly:
 RESULT=<json.dumps of {{"applicable": true, "step_input": ..., "output": ..., "output_kind": "table|list|matrix|text|number", "simulated": false}}>
-If this step cannot apply to this input, print RESULT={{"applicable": false}}.
+If this step cannot apply to this input, still run Python: print('RESULT={{"applicable": false}}').
 After running, reply with one short sentence, containing no numbers, saying what changed and why.
 
 STEP:
@@ -170,6 +170,23 @@ Your reply text must be exactly one JSON object (the example comes only from the
 {{"latex": "", "plain_meaning": "", "symbols": [{{"sym": "latex", "meaning": "", "units_or_range": ""}}],
 "step_by_step": ["plain sentences"],
 "significance": "why it matters in this paper", "evidence": {_EVIDENCE}}}
+
+DATA:
+{context}"""
+
+
+# The vision fallback has a small output budget; a cut-off reply is unusable JSON.
+SHORT_REPLY = "Keep the whole JSON reply under 600 words so it is not cut off: one short sentence per item."
+
+
+def equation_no_code(context: str) -> str:
+    """Fallback when no code can run: explain only, never make up a numerical example."""
+    return f"""Decode the selected equation of a research paper (the attached image, if there is one).
+{DATA_RULE}
+Do not write any numerical example. Write LaTeX with every backslash doubled so the JSON stays valid.
+Reply with exactly one JSON object:
+{{"latex": "the equation", "plain_meaning": "", "symbols": [{{"sym": "latex", "meaning": "", "units_or_range": ""}}],
+"step_by_step": ["plain sentences"], "significance": "why it matters in this paper", "evidence": {_EVIDENCE}}}
 
 DATA:
 {context}"""

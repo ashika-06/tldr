@@ -79,3 +79,19 @@ def test_errors_are_json_without_stack_traces(code, monkeypatch):
     crash = client.post("/api/upload", files={"file": ("a.pdf", b"%PDF", "application/pdf")})
     assert set(crash.json()) == {"error", "code"}
     assert "secret" not in crash.text and "Traceback" not in crash.text
+
+
+def test_groq_answer_without_code_is_skipped_only_if_not_applicable(monkeypatch):
+    def refuse(body):
+        def complete(*args, **kwargs):
+            cause = Exception("tool_use_failed")
+            cause.body = body
+            raise pdf_utils.AppError("LLM_JSON", "no code", 502) from cause
+        return complete
+
+    monkeypatch.setattr(groq_api, "_complete", refuse({"failed_generation": 'RESULT={"applicable": false}'}))
+    assert groq_api.code_run("p")[1] == ['RESULT={"applicable": false}']
+    # A number typed without code is never accepted.
+    monkeypatch.setattr(groq_api, "_complete", refuse({"failed_generation": 'RESULT={"output": 5}'}))
+    with pytest.raises(pdf_utils.AppError):
+        groq_api.code_run("p")

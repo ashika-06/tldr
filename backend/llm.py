@@ -160,9 +160,9 @@ async def pdf_json(pdf_bytes: bytes, prompt: str, max_tokens: int = 32768) -> tu
     return data, "gemini"
 
 
-async def figure_json(png_bytes: bytes, prompt: str) -> tuple[dict, str, bool]:
+async def figure_json(png_bytes: bytes, prompt: str, skip_gemini: bool = False) -> tuple[dict, str, bool]:
     """Images: Gemini, then Qwen on Groq. Returns (data, provider, image_was_shrunk)."""
-    if key_present():
+    if key_present() and not skip_gemini:
         try:
             image = types.Part.from_bytes(data=png_bytes, mime_type="image/png")
             return await asyncio.to_thread(call_json, [image], prompt), "gemini", False
@@ -172,6 +172,7 @@ async def figure_json(png_bytes: bytes, prompt: str) -> tuple[dict, str, bool]:
             log.warning("Gemini vision failed (%s), falling back to Qwen", exc.code)
     elif not os.getenv("GROQ_API_KEY"):
         require_key()
+        raise AppError("TIMEOUT", "Gemini could not read the image and no Groq key is set.", 504)
     text, shrunk = await asyncio.to_thread(groq_api.vision_json, png_bytes, prompt)
     return parse_json(text), "Qwen (Groq)", shrunk
 
