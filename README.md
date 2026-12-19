@@ -29,9 +29,19 @@ flowchart LR
   API --> VER["rapidfuzz: verify quotes"]
   API --> STORE["disk cache by file hash"]
   API --> LLM["llm.py"]
-  LLM --> GEM["Gemini 3.5 Flash: analysis, figures, code execution"]
+  LLM --> GEM["Gemini: analysis, figures, code execution"]
   LLM --> GROQ["Groq: short answers and fallbacks (gpt-oss, Qwen vision)"]
 ```
+
+## Models used
+| Model | Used for |
+|---|---|
+| `gemini-3.5-flash` (the project model) | Paper analysis, figures and equations, code execution |
+| `openai/gpt-oss-120b` (Groq) | Short answers, and the fallback for code execution |
+| `qwen/qwen3.8-27b` (Groq) | Fallback for reading figure and equation images |
+
+`gemini-3.8-flash` was used earlier in development. The saved sample analysis in `samples/` was made with it; the app
+now runs on `gemini-3.5-flash`.
 
 ## Setup and run (Windows PowerShell)
 Needs Python 3.10+, Node.js, and Chrome for voice.
@@ -75,27 +85,36 @@ Evaluation on 19 December 2026, `gemini-3.5-flash`, one paper (`attention.pdf`):
 
 The questions used a saved analysis made earlier with `gemini-3.8-flash`. Details are in
 [evidence/eval_results.json](evidence/eval_results.json) and the failure log is
-[evidence/build_log.md](evidence/build_log.md). Screenshots are not included.
+[evidence/build_log.md](evidence/build_log.md).
 
-## Limitations and failures observed
-- Analysing a new paper currently times out on `gemini-3.5-flash`. The sample works from its saved analysis.
-- The free Gemini tier allows 20 requests a day per model.
-- Equation and figure requests can take about 90 s: Gemini times out before the Qwen fallback answers.
-- Groq's free limits are small, so fallback figure replies are short and back-to-back requests must wait.
-- Trace is slow and incomplete. The last full run took about 7 minutes: 4 steps computed, 5 not applicable, 1 failed.
-  Only the scaled dot-product attention matrix was checked independently.
-- Quote verification shows that a quote is on the page, not that the explanation is correct.
-- Real microphone and speaker behaviour was not covered by automated tests.
-- Only one sample paper was tested; there is no architecture-paper sample or saved trace input file.
-- The Revise tab and 3D workflow are not built.
+## Limitations
+- Analysing a new paper currently times out on `gemini-3.5-flash`; the sample works from its saved analysis.
+- Free-tier limits are small (Gemini: 20 requests a day per model).
+- Equation and figure requests can take about 90 s before the fallback answers.
+- Trace is slow (about 7 minutes) and incomplete: 4 steps computed, 5 not applicable, 1 failed on the last run.
+- A verified quote shows the text is on the page, not that the explanation is correct.
+- Tested on one paper only.
+
+## Screenshots
+![overview](evidence/tldr%20overview.png)
+
+![workflow](evidence/tldr%20workflow.png)
+
+![equation](evidence/tldr%20equation.png)
+
+![figure](evidence/tldr%20figure.png)
+
+![interactive](evidence/tldr%20interactive.png)
 
 ## Changes to the concept note
 See [CHANGES.md](CHANGES.md).
 
 ## Member contributions
-| Member | Files and parts |
-|---|---|
-| _to fill in_ | |
-| _to fill in_ | |
-| _to fill in_ | |
-| _to fill in_ | |
+Each member owns and explains these parts. The code was written with the help of an AI coding assistant.
+
+| Member | Area | Files |
+|---|---|---|
+| Member 1 | Upload, analysis, evidence checking | `main.py`, `pdf_utils.py`, `analysis.py`, `verify.py`, `store.py` |
+| Member 2 | Model routing and voice assistant | `llm.py`, `groq_api.py`, `prompts.py`, `assist.py`, `VoiceAssistant`, `ExplainPanel`, `Answer`, `speech.js` |
+| Member 3 | Workflow and trace | `tracing.py`, `tools.py`, `WorkflowPanel`, `StepNode`, `StepCard`, `graph.js`, `TracePanel`, `TraceCard` |
+| Member 4 | PDF viewer, equation, figure, validation | `visual.py`, `PdfPane`, `crop.js`, `UploadBar`, `OverviewPanel`, `EquationPanel`, `FigurePanel`, `ValidationPanel`, `eval/`, `tests/` |
