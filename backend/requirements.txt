@@ -1,0 +1,10 @@
+fastapi==0.168.3
+google-genai==3.12.0
+groq==1.7.0
+httpx==0.29.0
+pymupdf==2.3
+pytest==9.2.0
+python-dotenv==1.2.4
+python-multipart==0.0.37
+RapidFuzz==4.0.1
+uvicorn==0.58.0
