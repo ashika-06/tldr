@@ -87,6 +87,20 @@ The questions used a saved analysis made earlier with `gemini-3.8-flash`. Detail
 [evidence/eval_results.json](evidence/eval_results.json) and the failure log is
 [evidence/build_log.md](evidence/build_log.md).
 
+### Saved analysis measures
+From `samples/attention.analysis.json`, made earlier with `gemini-3.8-flash` (not part of the evaluation run above).
+Added after the 15:15 code freeze; no code changed.
+
+| Measure | Result |
+|---|---|
+| Sections covered (the model's own count) | 26 of 26 |
+| Quotes verified on the page | 31 of 31 |
+| Workflow steps grounded in evidence | 10 of 10 |
+
+### Speed when Gemini does not respond
+If Gemini is not connected, times out or a call does not reach it, requests are slower: the app waits (up to 90 s per
+call) before falling back to Groq, where a fallback exists. Analysing a new paper has no fallback and fails.
+
 ## Limitations
 - Analysing a new paper currently times out on `gemini-3.5-flash`; the sample works from its saved analysis.
 - Free-tier limits are small (Gemini: 20 requests a day per model).
