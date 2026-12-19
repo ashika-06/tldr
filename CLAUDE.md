@@ -34,7 +34,7 @@ spoken answer with source labels → Workflow play/pause → Trace on the user's
   and import `react-pdf/dist/Page/TextLayer.css` + `AnnotationLayer.css`.
   Vite proxy `/api` → `http://localhost:8000`.
 - **Backend**: Python 3.10+, FastAPI, uvicorn, PyMuPDF (`fitz`), `google-genai`, `groq`, `rapidfuzz`, `python-dotenv`, `python-multipart`.
-  `GEMINI_API_KEY`, `GEMINI_MODEL` (default `gemini-2.5-flash`; use the current Flash model listed in AI Studio), optional `GROQ_API_KEY`, `GROQ_MODEL` in `backend/.env` — key never reaches the browser.
+  `GEMINI_API_KEY`, `GEMINI_MODEL` (default `gemini-3.8-flash`; pick the newest Stable Flash model listed in AI Studio), optional `GROQ_API_KEY`, `GROQ_MODEL` in `backend/.env` — key never reaches the browser.
 - **LLM**: Gemini via `from google import genai; from google.genai import types`.
   PDF: `types.Part.from_bytes(data=pdf_bytes, mime_type="application/pdf")` (> 18 MB → `client.files.upload`).
   Images: `types.Part.from_bytes(data=png_bytes, mime_type="image/png")`.

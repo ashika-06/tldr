@@ -27,7 +27,7 @@ NO_KEY_MESSAGE = "Add GEMINI_API_KEY to backend/.env and restart the backend"
 
 
 def model_name() -> str:
-    return os.getenv("GEMINI_MODEL") or "gemini-2.5-flash"
+    return os.getenv("GEMINI_MODEL") or "gemini-3.8-flash"
 
 
 def key_present() -> bool:
