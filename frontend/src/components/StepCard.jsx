@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { regenerateStep } from '../api.js'
 import { useDoc } from '../context/DocContext.jsx'
 import { Evidence } from './OverviewPanel.jsx'
-import Latex from './Latex.jsx'
+import MathList from './MathList.jsx'
 
 const button = 'rounded border px-2 py-0.5 disabled:opacity-40'
 
@@ -40,9 +40,7 @@ export default function StepCard({ step, paused }) {
       ))}
       <p className="whitespace-pre-wrap">{step.what}</p>
       {step.analogy && <p><b>Analogy:</b> {step.analogy}</p>}
-      {(analysis.math ?? []).filter((m) => step.equation_ids?.includes(m.id)).map((m) => (
-        <div key={m.id}><Latex latex={m.latex} /><p className="text-xs text-slate-600">{m.meaning}</p></div>
-      ))}
+      <MathList items={(analysis.math ?? []).filter((m) => step.equation_ids?.includes(m.id))} />
       <Evidence items={step.evidence} />
       {paused && (
         <div className="flex flex-wrap gap-2 pt-2">

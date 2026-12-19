@@ -40,3 +40,16 @@ so results came from the Groq fallback, labelled "estimated".
   With medium effort the retest was correct. Estimated traces now carry a warning that the numbers may be wrong.
 - The model repeated workflow edges, giving duplicate React keys (fixed by de-duplicating).
 - `uvicorn --reload` sometimes hung on Windows and kept serving old code.
+
+## P3 Equations and figures
+**Works (browser test, 9/9):** equations listed in Overview and Workflow, decoder (KaTeX, symbol table, steps, numerical
+example, significance), what-if with a source label, box-selected Figure 1 → components, flow and evidence
+(18 s for the figure, 56 s for the equation).
+
+**Not tested:** the "I can't reliably read this figure" path with a truly unreadable figure.
+
+**Failures seen**
+- **Gemini free tier allows 20 requests per day per model.** Development used up `gemini-3.8-flash` (HTTP 429,
+  `GenerateRequestsPerDayPerProjectPerModel-FreeTier`). Figures, computed traces and new analyses then fail until reset
+  or a different `GEMINI_MODEL`. The error message now says so.
+- Long edge labels made the figure graph unreadable; they are now listed under the graph.

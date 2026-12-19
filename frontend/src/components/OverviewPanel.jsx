@@ -1,6 +1,7 @@
 // The nine overview fields with their evidence chips.
 import { useDoc } from '../context/DocContext.jsx'
 import EvidenceChip from './EvidenceChip.jsx'
+import MathList from './MathList.jsx'
 
 const FIELDS = [
   ['problem', 'Problem'], ['research_gap', 'Research gap'], ['novelty', 'Novelty'], ['methodology', 'Methodology'],
@@ -52,6 +53,7 @@ export default function OverviewPanel() {
           <Field name={key} value={analysis.overview?.[key]} />
         </section>
       ))}
+      <MathList items={analysis.math} />
     </div>
   )
 }

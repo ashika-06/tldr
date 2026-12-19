@@ -48,6 +48,9 @@ def _client() -> genai.Client:
 
 def _translate(exc: Exception) -> AppError:
     if isinstance(exc, errors.APIError):
+        if exc.code == 429 and "PerDay" in str(exc):
+            return AppError("RATE_LIMIT", f"Today's free Gemini quota for {model_name()} is used up. "
+                            "Set GEMINI_MODEL to another Flash model in backend/.env and restart.", 429)
         if exc.code == 429:
             return AppError("RATE_LIMIT", "Gemini is rate limited. Wait, or use a cached analysis.", 429)
         if exc.code == 404:
@@ -121,6 +124,8 @@ def call_with_code(parts: list, prompt: str) -> tuple[dict, bool]:
     """Gemini code execution. Returns (data, computed). JSON mode cannot be combined with tools."""
     config = types.GenerateContentConfig(
         temperature=0.2, max_output_tokens=32768,
+        # Low thinking: the code does the maths, and long thinking ran past the 90 s limit.
+        thinking_config=types.ThinkingConfig(thinking_level="low"),
         tools=[types.Tool(code_execution=types.ToolCodeExecution())])
     response = _generate([*parts, prompt], config)
     content = response.candidates[0].content if response.candidates else None

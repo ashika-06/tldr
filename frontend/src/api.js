@@ -53,3 +53,9 @@ export const traceInput = (body) => postJson('/trace', body)
 
 // POST /api/regenerate-step -> {steps, edges, loops, validation}
 export const regenerateStep = (body) => postJson('/regenerate-step', body)
+
+// POST /api/equation -> EquationResult + provider
+export const decodeEquation = (body) => postJson('/equation', body)
+
+// POST /api/figure -> Answer + components, flow, readable
+export const explainFigure = (body) => postJson('/figure', body)

@@ -18,6 +18,7 @@ import pdf_utils
 import store
 import tools
 import verify
+import visual
 from pdf_utils import AppError
 
 log = logging.getLogger("uvicorn.error")
@@ -58,6 +59,19 @@ class RegenerateBody(BaseModel):
     doc_id: str
     step_id: str
     instruction: str = ""
+
+
+class EquationBody(BaseModel):
+    doc_id: str
+    selection: Selection
+    what_if: str | None = None
+
+
+class FigureBody(BaseModel):
+    doc_id: str
+    page: int
+    image_b64: str
+    question: str | None = None
 
 
 def error(status: int, code: str, message: str) -> JSONResponse:
@@ -156,3 +170,13 @@ async def trace(body: TraceBody):
 async def regenerate_step(body: RegenerateBody):
     async with locks[body.doc_id]:
         return await tools.regenerate(body.doc_id, body.step_id, body.instruction)
+
+
+@app.post("/api/equation")
+async def equation(body: EquationBody):
+    return await visual.equation(body.doc_id, body.selection.model_dump(), body.what_if)
+
+
+@app.post("/api/figure")
+async def figure(body: FigureBody):
+    return await visual.figure(body.doc_id, body.page, body.image_b64, body.question)
