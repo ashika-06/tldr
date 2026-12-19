@@ -41,7 +41,7 @@ def context_block(doc: dict, selection: dict, history: list[dict] | None = None)
     data = {
         "selected_text": str(selection.get("text") or "")[:SELECTION_CHARS] or "(nothing selected: use the whole page)",
         "selected_page": page,
-        "analysis": compact(store.load_cache(doc["doc_id"])),
+        "analysis": compact(store.load_analysis(doc["doc_id"])),
         "previous_turns": [{"q": str(t.get("q"))[:200], "a": str(t.get("a"))[:400]} for t in (history or [])[-6:]],
     }
     return f"{json.dumps(data, ensure_ascii=False)}\n\nPAGE TEXT:\n{page_context(doc, page)}"
@@ -68,6 +68,11 @@ def check_evidence(node, doc: dict) -> None:
             item.update(verified=False, score=0, rects=[])
 
 
+def require_text(doc: dict, selection: dict) -> None:
+    if doc["scanned"] and not selection.get("image_b64") and not any(p["text"].strip() for p in doc["pages"]):
+        raise AppError("SCANNED", "This PDF is a scan with no readable text. Box-select the region instead.", 422)
+
+
 def clean_answer(data: dict, doc: dict) -> dict:
     """Forces the Answer shape and checks every quote."""
     segments = []
@@ -82,7 +87,7 @@ def clean_answer(data: dict, doc: dict) -> dict:
     missing = str(data.get("missing_info") or "").strip() or None
     if not segments and not missing:
         raise AppError("LLM_JSON", "The model returned an empty answer. Ask again.", 502)
-    analysis = store.load_cache(doc["doc_id"]) or {}
+    analysis = store.load_analysis(doc["doc_id"]) or {}
     steps = {s["id"] for s in analysis.get("steps", [])}
     related = data.get("related_step")
     answer = {
@@ -97,8 +102,9 @@ def clean_answer(data: dict, doc: dict) -> dict:
 
 
 async def _answer(doc: dict, prompt: str, selection: dict) -> dict:
-    if selection.get("image_b64"):  # Groq cannot see images
-        data, provider = await llm.figure_json(image_bytes(selection["image_b64"]), prompt)
+    if selection.get("image_b64"):  # needs a vision model
+        data, provider, partial = await llm.figure_json(image_bytes(selection["image_b64"]), prompt)
+        return {**clean_answer(data, doc), "provider": provider, "partial": partial}
     else:
         data, provider = await llm.small_json(prompt)
     return {**clean_answer(data, doc), "provider": provider}
@@ -106,6 +112,7 @@ async def _answer(doc: dict, prompt: str, selection: dict) -> dict:
 
 async def ask(doc_id: str, question: str, selection: dict, level: str, history: list[dict]) -> dict:
     doc = store.get(doc_id)
+    require_text(doc, selection)
     if not question.strip():
         raise AppError("NOT_FOUND", "Type or say a question first.", 422)
     prompt = prompts.ask(question[:600], level, context_block(doc, selection, history))
@@ -114,4 +121,5 @@ async def ask(doc_id: str, question: str, selection: dict, level: str, history: 
 
 async def explain(doc_id: str, selection: dict, level: str) -> dict:
     doc = store.get(doc_id)
+    require_text(doc, selection)
     return await _answer(doc, prompts.explain(level, context_block(doc, selection)), selection)

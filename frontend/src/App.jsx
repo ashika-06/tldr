@@ -6,6 +6,10 @@ import Tabs from './components/Tabs.jsx'
 import UploadBar from './components/UploadBar.jsx'
 import { useDoc } from './context/DocContext.jsx'
 
+function Status({ message }) {
+  return message ? <div role="status" className="bg-indigo-100 px-4 py-1 text-sm text-indigo-900">{message}…</div> : null
+}
+
 function Banner({ health, error, onRetry }) {
   const message = error
     ?? (health && !health.key_present
@@ -30,11 +34,17 @@ export default function App() {
       .then((result) => { setHealth(result); setKeyPresent(!!result.key_present); setError(null) })
       .catch((err) => setError(err.message))
   }, [])
-  useEffect(checkHealth, [checkHealth])
+  useEffect(() => {
+    checkHealth()
+    // Polled so "Gemini is busy, retrying" shows while a request is still running.
+    const timer = setInterval(checkHealth, 3000)
+    return () => clearInterval(timer)
+  }, [checkHealth])
 
   return (
     <div className="flex h-screen flex-col bg-slate-100 text-slate-900">
       <Banner health={health} error={error} onRetry={checkHealth} />
+      <Status message={health?.status} />
       <UploadBar keyPresent={!!health?.key_present} />
       {/* Panes stack below 1000px */}
       <main className="grid min-h-0 flex-1 grid-rows-2 min-[1000px]:grid-cols-2 min-[1000px]:grid-rows-1">

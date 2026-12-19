@@ -3,6 +3,7 @@ import asyncio
 import json
 import logging
 from collections import defaultdict
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, File, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
@@ -13,16 +14,26 @@ from starlette.exceptions import HTTPException
 
 import analysis
 import assist
+import groq_api
 import llm
 import pdf_utils
 import store
 import tools
+import tracing
 import verify
 import visual
 from pdf_utils import AppError
 
 log = logging.getLogger("uvicorn.error")
-app = FastAPI(title="TLDR")
+
+
+@asynccontextmanager
+async def startup(_: FastAPI):
+    llm.check_model()
+    yield
+
+
+app = FastAPI(title="TLDR", lifespan=startup)
 app.add_middleware(
     CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
     allow_methods=["*"], allow_headers=["*"])
@@ -105,7 +116,9 @@ async def never_crash(request: Request, call_next):
 
 @app.get("/api/health")
 async def health():
-    return {"ok": True, "model": llm.model_name(), "key_present": llm.key_present()}
+    # status: what the server is waiting on, e.g. "Gemini is busy, retrying".
+    return {"ok": True, "model": llm.model_name(), "key_present": llm.key_present(),
+            "status": groq_api.notice["message"]}
 
 
 @app.post("/api/upload")
@@ -127,14 +140,11 @@ async def import_analysis(data: dict, doc_id: str | None = None):
     """doc_id (optional) is an open PDF: its quotes are then re-checked against that PDF."""
     result = analysis.clean_imported(data)
     new_id = store.doc_id_for(json.dumps(result, sort_keys=True).encode())
-    source = store.DOCS.get(doc_id or "")
+    source = store.get(doc_id) if doc_id else None
     if source and source["pdf_bytes"]:
         texts = {p["page"]: p["text"] for p in source["pages"]}
         verify.verify_analysis(result, source["pdf_bytes"], texts)
-        store.DOCS[new_id] = {**source, "doc_id": new_id}
-    else:
-        store.DOCS[new_id] = {"doc_id": new_id, "pdf_bytes": None, "pages": [], "scanned": False, "title_guess": result["title"]}
-    store.save_cache(new_id, result)  # POST /api/analyze/{new_id} now returns it, no key needed
+    store.add_imported(new_id, source, result, analysis.is_complete(result))
     return {"doc_id": new_id}
 
 
@@ -144,10 +154,13 @@ async def analyze(doc_id: str):
     async with locks[doc_id]:
         cached = store.load_cache(doc_id)
         if cached:
-            return cached  # works without a key or network
-        result, complete = await analysis.analyze(store.get(doc_id))
-        if complete:
-            store.save_cache(doc_id, result)
+            return analysis.dedupe_links(cached)  # works without a key or network
+        doc = store.get(doc_id)
+        if doc.get("imported"):
+            return doc["analysis"]  # an incomplete import lives in memory only
+        # A failure raises here, so nothing is written.
+        result, complete = await analysis.analyze(doc)
+        store.keep_analysis(doc_id, result, complete)
         return result
 
 
@@ -163,7 +176,7 @@ async def explain(body: ExplainBody):
 
 @app.post("/api/trace")
 async def trace(body: TraceBody):
-    return await tools.trace(body.doc_id, body.user_input)
+    return await tracing.trace(body.doc_id, body.user_input)
 
 
 @app.post("/api/regenerate-step")

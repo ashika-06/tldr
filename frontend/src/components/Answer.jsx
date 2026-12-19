@@ -45,6 +45,7 @@ export default function Answer({ answer, active, onSimpler, onDeeper, busy, auto
     <div data-testid="answer" className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         <span data-testid="provider" className="rounded-full bg-slate-200 px-2 text-xs">{answer.provider}</span>
+        {answer.partial && <span className="rounded-full bg-amber-100 px-2 text-xs">partial: image was shrunk</span>}
         <button className={button} onClick={stop}>⏹ Stop</button>
         <button className={button} onClick={play}>🔁 Repeat</button>
         {onSimpler && <button className={button} disabled={busy} onClick={onSimpler}>⬇ Simplify</button>}

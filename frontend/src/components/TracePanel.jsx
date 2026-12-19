@@ -53,9 +53,9 @@ export default function TracePanel({ active }) {
           {trace.suggested_input && <button className="underline" onClick={() => setInput(trace.suggested_input)}>Use suggested input</button>}
         </div>
       )}
-      {trace?.steps.some((s) => !s.computed) && (
+      {trace?.steps.some((s) => s.failed) && (
         <p role="note" className="rounded bg-amber-50 p-2 text-amber-900">
-          Estimated: no code was run, so the numbers may be wrong. Check them, or run again for a computed trace.
+          Some steps could not be computed. They are marked; no values were made up for them.
         </p>
       )}
       {trace?.steps.map((s) => <TraceCard key={s.id} step={s} label={label(s.id)} highlight={s.id === currentStep} />)}

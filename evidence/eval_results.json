@@ -1,0 +1,82 @@
+{
+  "date": "2026-12-19",
+  "run_at": "2026-12-19T13:53",
+  "gemini_model": "gemini-3.5-flash",
+  "papers": [
+    {
+      "paper": "attention.pdf",
+      "json_valid": false,
+      "error": "TIMEOUT: Gemini error 504. Try again.",
+      "latency": {},
+      "saved_analysis_model": "gemini-3.8-flash",
+      "questions": [
+        {
+          "question": "What problem does this paper solve?",
+          "page": 2,
+          "seconds": 1.7,
+          "provider": "groq",
+          "has_verified_quote": true,
+          "said_not_in_paper": false,
+          "answerable": true
+        },
+        {
+          "question": "What is new about the proposed method?",
+          "page": 1,
+          "seconds": 1.1,
+          "provider": "groq",
+          "has_verified_quote": true,
+          "said_not_in_paper": false,
+          "answerable": true
+        },
+        {
+          "question": "How does the method work?",
+          "page": 3,
+          "seconds": 2.0,
+          "provider": "groq",
+          "has_verified_quote": true,
+          "said_not_in_paper": false,
+          "answerable": true
+        },
+        {
+          "question": "What are the main quantitative results?",
+          "page": 1,
+          "seconds": 1.1,
+          "provider": "groq",
+          "has_verified_quote": true,
+          "said_not_in_paper": false,
+          "answerable": true
+        },
+        {
+          "question": "What limitations or future work does the paper mention?",
+          "page": 10,
+          "seconds": 1.6,
+          "provider": "groq",
+          "has_verified_quote": true,
+          "said_not_in_paper": false,
+          "answerable": true
+        },
+        {
+          "question": "How many kilograms of CO2 were emitted while training the model?",
+          "page": 1,
+          "seconds": 0.9,
+          "provider": "groq",
+          "has_verified_quote": false,
+          "said_not_in_paper": true,
+          "answerable": false
+        },
+        {
+          "question": "How much money in US dollars did the cloud computing for this work cost?",
+          "page": 1,
+          "seconds": 1.6,
+          "provider": "groq",
+          "has_verified_quote": true,
+          "said_not_in_paper": true,
+          "answerable": false
+        }
+      ],
+      "answers_with_verified_quote_pct": 100.0,
+      "not_in_paper_correct_pct": 100.0,
+      "questions_failed": 0
+    }
+  ]
+}

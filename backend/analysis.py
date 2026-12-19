@@ -56,6 +56,26 @@ def _repair_overview(overview: dict) -> dict:
     return overview
 
 
+def dedupe_links(a: dict) -> dict:
+    """One link per from->to pair, and no step pointing at itself."""
+    for key in ("edges", "loops"):
+        unique = {(str(l[0]), str(l[1])): l for l in a.get(key) or [] if str(l[0]) != str(l[1])}
+        a[key] = list(unique.values())
+    return a
+
+
+def is_complete(a: dict) -> bool:
+    """Only an analysis passing this is written to disk: a failed or partial one must be retried."""
+    overview, steps = a.get("overview") or {}, a.get("steps") or []
+    claims = all((overview.get(k) or {}).get("text") for k in ("problem", "methodology", "results"))
+    fields = all(s.get("id") and s.get("label") and s.get("narration") and s.get("page") for s in steps)
+    return bool(
+        a.get("title") and a.get("paper_type") != "not_a_paper" and claims and fields and len(steps) >= 5
+        and (a.get("coverage") or {}).get("total_sections")
+        and (a.get("validation") or {}).get("steps_total")
+        and not (a.get("validation") or {}).get("limited"))
+
+
 def repair(data: dict) -> dict:
     """The frontend relies on every key existing with the right type."""
     a = dict(data)
@@ -89,7 +109,7 @@ def repair(data: dict) -> dict:
     a["trace_hint"] = _dict(a.get("trace_hint")) or {"input_type": "", "example_input": ""}
     a.setdefault("coverage", {"total_sections": 0, "covered": 0, "missing_added": []})
     a["revision"] = None
-    return a
+    return dedupe_links(a)
 
 
 def merge_coverage(analysis: dict, found: dict) -> dict:
@@ -171,6 +191,7 @@ async def analyze(doc: dict, timings: dict | None = None) -> tuple[dict, bool]:
 
     data, _ = await llm.pdf_json(doc["pdf_bytes"], prompts.ANALYZE)
     result, complete = repair(data), True
+    result["model"] = llm.model_name()
     lap("pass1_s")
     if result["paper_type"] != "not_a_paper":
         if not result["steps"]:
@@ -190,4 +211,4 @@ async def analyze(doc: dict, timings: dict | None = None) -> tuple[dict, bool]:
         result["validation"]["limited"] = True
         complete = False
     lap("verify_s")
-    return result, complete
+    return result, complete and is_complete(result)

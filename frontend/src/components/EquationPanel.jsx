@@ -61,11 +61,15 @@ export default function EquationPanel() {
           <div className="rounded border p-2">
             <b>Numerical example</b>{' '}
             <span className={`rounded-full px-2 text-xs ${example.computed ? 'bg-green-100' : 'bg-amber-100'}`}>
-              {example.computed ? '✓ computed' : 'estimated: may be wrong'}
+              {example.computed ? '✓ computed' : 'could not compute'}
             </span>
-            <p>Inputs: {example.inputs}</p>
-            <p className="whitespace-pre-wrap">{example.computation}</p>
-            <p>Result: {example.result}</p>
+            {example.computed && (
+              <>
+                <p>Inputs: {example.inputs}</p>
+                <p className="whitespace-pre-wrap">{example.computation}</p>
+                <p>Result: {example.result}</p>
+              </>
+            )}
           </div>
           <p><b>Significance:</b> {result.significance}</p>
           <Evidence items={result.evidence} />

@@ -18,7 +18,14 @@ export function Value({ kind, value }) {
 const BADGES = { computed: 'bg-green-100 text-green-800', estimated: 'bg-amber-100 text-amber-800', simulated: 'bg-purple-100 text-purple-800' }
 
 export default function TraceCard({ step, label, highlight }) {
-  const badges = [step.computed ? 'computed' : 'estimated', ...(step.simulated ? ['simulated'] : [])]
+  if (!step.computed) {
+    return (
+      <div data-testid="trace-card" className="rounded border border-amber-400 bg-amber-50 p-2">
+        <b>{step.id} {label}</b>: {step.failed ? 'failed, ' : ''}{step.reason}
+      </div>
+    )
+  }
+  const badges = ['computed', ...(step.simulated ? ['simulated'] : [])]
   return (
     <div data-testid="trace-card" className={`space-y-1 rounded border p-2 ${highlight ? 'border-indigo-600 ring-2 ring-indigo-300' : ''}`}>
       <div className="flex flex-wrap gap-2">

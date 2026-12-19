@@ -8,11 +8,11 @@ import re
 import time
 from pathlib import Path
 
-import groq
 from dotenv import load_dotenv
 from google import genai
 from google.genai import errors, types
 
+import groq_api
 import prompts
 from pdf_utils import AppError
 
@@ -20,14 +20,20 @@ load_dotenv(Path(__file__).parent / ".env")
 log = logging.getLogger("uvicorn.error")
 
 TIMEOUT_S = 90
-BACKOFF_S = (2, 6)            # two retries on 429 / overload
+BACKOFF_S = (2, 4, 8)         # three retries on 503 (busy) or 429 (rate limit)
+PROJECT_MODEL = "gemini-3.5-flash"
 INLINE_PDF_LIMIT = 18 * 1024 * 1024
 GROQ_MAX_CHARS = 20_000       # about 5K tokens; Groq's free tier allows about 8K per minute
 NO_KEY_MESSAGE = "Add GEMINI_API_KEY to backend/.env and restart the backend"
 
 
 def model_name() -> str:
-    return os.getenv("GEMINI_MODEL") or "gemini-3.8-flash"
+    return os.getenv("GEMINI_MODEL") or PROJECT_MODEL
+
+
+def check_model() -> None:
+    if model_name() != PROJECT_MODEL:
+        log.warning("GEMINI_MODEL is %s; this project is tested with %s", model_name(), PROJECT_MODEL)
 
 
 def key_present() -> bool:
@@ -79,16 +85,18 @@ def _generate(contents: list, config: types.GenerateContentConfig):
         except AppError:
             raise
         except Exception as exc:
-            busy = isinstance(exc, errors.APIError) and exc.code in (429, 500, 503)
+            busy = isinstance(exc, errors.APIError) and exc.code in (429, 503)
             if not busy or attempt == len(BACKOFF_S):
-                log.warning("Gemini call failed: %s", type(exc).__name__)
+                log.warning("Gemini call failed: %s %s", type(exc).__name__, getattr(exc, "code", ""))
                 raise _translate(exc) from exc
+            groq_api.notice["message"] = f"Gemini is busy, retrying ({attempt + 1} of {len(BACKOFF_S)})"
             time.sleep(BACKOFF_S[attempt])
+            groq_api.notice["message"] = None
 
 
 def parse_json(text: str) -> dict:
     """Accepts ```json fences and chatter around the object."""
-    cleaned = re.sub(r"```(?:json)?", "", text or "")
+    cleaned = re.sub(r"<think>.*?</think>|```(?:json)?", "", text or "", flags=re.S)
     start, end = cleaned.find("{"), cleaned.rfind("}")
     try:
         # strict=False allows raw newlines inside strings, a common model mistake.
@@ -120,8 +128,8 @@ def call_json(parts: list, prompt: str, max_tokens: int = 8192) -> dict:
         return parse_json(_generate([*parts, prompt + prompts.JSON_ONLY], config).text)
 
 
-def call_with_code(parts: list, prompt: str) -> tuple[dict, bool]:
-    """Gemini code execution. Returns (data, computed). JSON mode cannot be combined with tools."""
+def gemini_code(parts: list, prompt: str) -> tuple[str, list[str]]:
+    """Gemini code execution: (reply text, printed outputs). JSON mode cannot be combined with tools."""
     config = types.GenerateContentConfig(
         temperature=0.2, max_output_tokens=32768,
         # Low thinking: the code does the maths, and long thinking ran past the 90 s limit.
@@ -131,26 +139,11 @@ def call_with_code(parts: list, prompt: str) -> tuple[dict, bool]:
     content = response.candidates[0].content if response.candidates else None
     replies = (content.parts if content else None) or []
     texts = [p.text for p in replies if p.text and not p.thought]
-    computed = any(p.code_execution_result for p in replies)
-    return parse_json(texts[-1] if texts else ""), computed
-
-
-def _groq_json(prompt: str, effort: str = "low") -> dict:
-    client = groq.Groq(api_key=os.getenv("GROQ_API_KEY"), timeout=TIMEOUT_S, max_retries=0)
-    # WHY no SDK retry: on 429 it waits up to a minute; falling back to Gemini is faster.
-    model = os.getenv("GROQ_MODEL") or "openai/gpt-oss-120b"
-    # Low reasoning effort spends fewer of the per-minute tokens and answers sooner.
-    extra = {"reasoning_effort": effort} if "gpt-oss" in model else {}
-    try:
-        reply = client.chat.completions.create(
-            model=model, **extra,
-            messages=[{"role": "user", "content": prompt}],
-            response_format={"type": "json_object"}, temperature=0.2)
-    except groq.RateLimitError as exc:
-        raise AppError("RATE_LIMIT", "Groq is rate limited.", 429) from exc
-    except groq.APIError as exc:
-        raise AppError("TIMEOUT", "Groq did not respond.", 504) from exc
-    return parse_json(reply.choices[0].message.content)
+    outputs = [p.code_execution_result.output for p in replies
+               if p.code_execution_result and "OK" in str(p.code_execution_result.outcome)]
+    if not outputs:
+        raise AppError("LLM_JSON", "The model did not run any code.", 502)
+    return "\n".join(texts), outputs
 
 
 def _groq_usable(prompt: str) -> bool:
@@ -160,44 +153,64 @@ def _groq_usable(prompt: str) -> bool:
 # ---- Task routing (each returns the data and which provider answered) ----
 
 async def pdf_json(pdf_bytes: bytes, prompt: str, max_tokens: int = 32768) -> tuple[dict, str]:
-    """analyze / coverage / revision / transcription: whole PDF, Gemini only."""
+    """analyze / coverage / revision / transcription: whole PDF, Gemini only (too big for Groq)."""
     require_key()
     data = await asyncio.to_thread(lambda: call_json([pdf_part(pdf_bytes)], prompt, max_tokens))
     log.info("LLM pdf task answered by gemini")
     return data, "gemini"
 
 
-async def figure_json(png_bytes: bytes, prompt: str) -> tuple[dict, str]:
-    require_key()
-    image = types.Part.from_bytes(data=png_bytes, mime_type="image/png")
-    return await asyncio.to_thread(call_json, [image], prompt), "gemini"
+async def figure_json(png_bytes: bytes, prompt: str) -> tuple[dict, str, bool]:
+    """Images: Gemini, then Qwen on Groq. Returns (data, provider, image_was_shrunk)."""
+    if key_present():
+        try:
+            image = types.Part.from_bytes(data=png_bytes, mime_type="image/png")
+            return await asyncio.to_thread(call_json, [image], prompt), "gemini", False
+        except AppError as exc:
+            if exc.code == "SAFETY" or not os.getenv("GROQ_API_KEY"):
+                raise
+            log.warning("Gemini vision failed (%s), falling back to Qwen", exc.code)
+    elif not os.getenv("GROQ_API_KEY"):
+        require_key()
+    text, shrunk = await asyncio.to_thread(groq_api.vision_json, png_bytes, prompt)
+    return parse_json(text), "Qwen (Groq)", shrunk
 
 
 async def small_json(prompt: str) -> tuple[dict, str]:
-    """ask / explain / what-if: Groq first (lower voice latency), Gemini as fallback."""
+    """ask / explain / what-if: Groq first (lower voice latency), then Gemini, then Groq again."""
+    async def from_groq():
+        return parse_json(await asyncio.to_thread(groq_api.json_text, prompt)), "groq"
+
     if _groq_usable(prompt):
         try:
-            return await asyncio.to_thread(_groq_json, prompt), "groq"
+            return await from_groq()
         except AppError as exc:
             if not key_present():
                 raise
             log.warning("Groq failed (%s), falling back to Gemini", exc.code)
     require_key()
-    return await asyncio.to_thread(call_json, [], prompt), "gemini"
+    try:
+        return await asyncio.to_thread(call_json, [], prompt), "gemini"
+    except AppError as exc:
+        if exc.code not in ("RATE_LIMIT", "TIMEOUT") or not _groq_usable(prompt):
+            raise
+        return await from_groq()
 
 
-async def code_json(prompt: str, parts: list | None = None) -> tuple[dict, str, bool]:
-    """trace / numerical examples. computed=False means the caller must label it "estimated"."""
-    if key_present():
+async def code_run(prompt: str, parts: list | None = None, skip_gemini: bool = False) -> tuple[str, list[str], str]:
+    """trace / numerical examples: Gemini code execution, then Groq's code interpreter.
+    Numbers are only ever taken from the outputs, so both providers really run code."""
+    if key_present() and not skip_gemini:
         try:
-            data, computed = await asyncio.to_thread(call_with_code, parts or [], prompt)
-            return data, "gemini", computed
+            text, outputs = await asyncio.to_thread(gemini_code, parts or [], prompt)
+            return text, outputs, "gemini"
         except AppError as exc:
-            # Groq cannot see images, and a safety refusal must not be retried elsewhere.
+            # Groq's code model cannot see images; a safety refusal must not be retried elsewhere.
             if parts or exc.code in ("SAFETY", "NO_KEY") or not _groq_usable(prompt):
                 raise
             log.warning("Gemini code execution failed (%s), falling back to Groq", exc.code)
     if parts or not _groq_usable(prompt):
         require_key()
-    # More reasoning here: low effort got simple matrix arithmetic wrong.
-    return await asyncio.to_thread(_groq_json, prompt, "medium"), "groq", False
+        raise AppError("TIMEOUT", "Code execution is unavailable right now.", 504)
+    text, outputs = await asyncio.to_thread(groq_api.code_run, prompt)
+    return text, outputs, "groq"
