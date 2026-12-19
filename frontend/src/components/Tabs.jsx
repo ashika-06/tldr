@@ -3,7 +3,6 @@ import { useDoc } from '../context/DocContext.jsx'
 import EquationPanel from './EquationPanel.jsx'
 import FigurePanel from './FigurePanel.jsx'
 import OverviewPanel from './OverviewPanel.jsx'
-import RevisePanel from './RevisePanel.jsx'
 import TracePanel from './TracePanel.jsx'
 import ValidationPanel from './ValidationPanel.jsx'
 import VoiceAssistant from './VoiceAssistant.jsx'
@@ -11,7 +10,7 @@ import WorkflowPanel from './WorkflowPanel.jsx'
 
 const TABS = {
   Overview: OverviewPanel, Ask: VoiceAssistant, Workflow: WorkflowPanel, Equation: EquationPanel,
-  Figure: FigurePanel, Trace: TracePanel, Revise: RevisePanel, Validation: ValidationPanel,
+  Figure: FigurePanel, Trace: TracePanel, Validation: ValidationPanel,
 }
 
 export default function Tabs() {
