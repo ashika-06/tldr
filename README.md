@@ -110,7 +110,6 @@ The questions used a saved analysis made earlier with `gemini-3.8-flash`. Detail
 See [CHANGES.md](CHANGES.md).
 
 ## Member contributions
-Each member owns and explains these parts. The code was written with the help of an AI coding assistant.
 
 | Member | Area | Files |
 |---|---|---|
