@@ -22,6 +22,9 @@ async function request(path, options) {
   return body
 }
 
+const postJson = (path, body) =>
+  request(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+
 // GET /api/health -> {ok, model, key_present}
 export const getHealth = () => request('/health')
 
@@ -31,6 +34,10 @@ export function uploadPdf(file) {
   form.append('file', file)
   return request('/upload', { method: 'POST', body: form })
 }
+
+// POST /api/import analysis.json -> {doc_id}; docId of an open PDF re-checks the quotes against it
+export const importAnalysis = (data, docId) =>
+  postJson(`/import${docId ? `?doc_id=${encodeURIComponent(docId)}` : ''}`, data)
 
 // POST /api/analyze/{doc_id} -> Analysis
 export const analyzeDoc = (docId) => request(`/analyze/${encodeURIComponent(docId)}`, { method: 'POST' })

@@ -73,20 +73,20 @@ export default function PdfPane() {
           Page{' '}
           <input aria-label="Page number" type="number" className="w-14 rounded border bg-white px-1"
             value={page} disabled={!doc} onChange={(e) => goToPage(Number(e.target.value))} />{' '}
-          / {doc?.pages ?? '–'}
+          / {doc?.pages || '–'}
         </span>
-        <button className={button} disabled={!doc || page >= doc.pages} onClick={() => goToPage(page + 1)}>Next</button>
+        <button className={button} disabled={!doc?.file || page >= doc.pages} onClick={() => goToPage(page + 1)}>Next</button>
         <button className={button} aria-label="Zoom out" onClick={() => setZoom((z) => Math.max(z - 0.25, 0.5))}>−</button>
         <span>{Math.round(zoom * 100)}%</span>
         <button className={button} aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(z + 0.25, 3))}>+</button>
-        <button className={`${button} ${regionMode ? '!bg-indigo-600 text-white' : ''}`} disabled={!doc}
+        <button className={`${button} ${regionMode ? '!bg-indigo-600 text-white' : ''}`} disabled={!doc?.file}
           aria-pressed={regionMode} onClick={() => setRegionMode((on) => !on)}>
           ⬚ Select figure/equation
         </button>
       </div>
       <div ref={scroller} className="min-h-0 flex-1 overflow-auto [scrollbar-gutter:stable]">
-        {!doc && <p className="p-6 text-slate-500">Upload a PDF to start reading.</p>}
-        {doc && (
+        {!doc?.file && <p className="p-6 text-slate-500">Upload a PDF to start reading.</p>}
+        {doc?.file && (
           <Document key={doc.doc_id} file={doc.file} options={OPTIONS} loading={<p className="p-6">Opening PDF…</p>}
             error={<p className="p-6 text-red-700">This PDF could not be displayed.</p>}
             onItemClick={({ pageNumber }) => goToPage(pageNumber)}>

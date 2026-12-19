@@ -24,7 +24,7 @@ export function DocProvider({ children }) {
   }
 
   function goToPage(number) {
-    setPage(Math.min(Math.max(number, 1), doc?.pages ?? 1))
+    setPage(Math.min(Math.max(number, 1), doc?.pages || 1))
     setHighlight(null)
   }
 

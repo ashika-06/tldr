@@ -98,7 +98,8 @@ def pdf_part(pdf_bytes: bytes):
     if len(pdf_bytes) <= INLINE_PDF_LIMIT:
         return types.Part.from_bytes(data=pdf_bytes, mime_type="application/pdf")
     try:
-        return _client().files.upload(file=io.BytesIO(pdf_bytes), config={"mime_type": "application/pdf"})
+        client = _client()
+        return client.files.upload(file=io.BytesIO(pdf_bytes), config={"mime_type": "application/pdf"})
     except AppError:
         raise
     except Exception as exc:

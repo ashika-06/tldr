@@ -1,7 +1,6 @@
-// Upload, progress, export of analysis.json and the privacy note.
-// Import of analysis.json waits for the backend's /api/import route.
+// Upload, progress, import/export of analysis.json and the privacy note.
 import { useState } from 'react'
-import { analyzeDoc, uploadPdf } from '../api.js'
+import { analyzeDoc, importAnalysis, uploadPdf } from '../api.js'
 import { useDoc } from '../context/DocContext.jsx'
 
 export default function UploadBar({ keyPresent }) {
@@ -30,6 +29,31 @@ export default function UploadBar({ keyPresent }) {
     }
   }
 
+  async function handleImport(event) {
+    const file = event.target.files[0]
+    event.target.value = ''
+    if (!file) return
+    setError('')
+    try {
+      setStatus('Importing…')
+      let data
+      try {
+        data = JSON.parse(await file.text())
+      } catch {
+        throw new Error('That file is not valid JSON.')
+      }
+      const { doc_id } = await importAnalysis(data, doc?.file ? doc.doc_id : null)
+      const result = await analyzeDoc(doc_id) // returns the validated copy
+      // Keep an open PDF; without one the analysis is view-only.
+      openDoc(doc?.file ? { ...doc, doc_id } : { doc_id, pages: 0, title_guess: result.title })
+      setAnalysis(result)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setStatus('')
+    }
+  }
+
   function exportAnalysis() {
     const url = URL.createObjectURL(new Blob([JSON.stringify(analysis, null, 2)], { type: 'application/json' }))
     Object.assign(document.createElement('a'), { href: url, download: 'analysis.json' }).click()
@@ -45,11 +69,15 @@ export default function UploadBar({ keyPresent }) {
       </label>
       {doc && (
         <span data-testid="doc-info">
-          <b>{doc.title_guess || doc.file.name}</b> · {doc.pages} pages
+          <b>{doc.title_guess || doc.file?.name}</b> · {doc.file ? `${doc.pages} pages` : 'imported, no PDF'}
           {doc.scanned && ' · scanned'}
           {doc.cached && ' · cached analysis'}
         </span>
       )}
+      <label className={`rounded border px-2 ${status ? 'opacity-50' : 'cursor-pointer'}`}>
+        Import analysis.json
+        <input type="file" accept=".json,application/json" data-testid="import" className="sr-only" disabled={!!status} onChange={handleImport} />
+      </label>
       {analysis && <button className="rounded border px-2" onClick={exportAnalysis}>Export analysis.json</button>}
       {status && <span className="text-indigo-700">{status}</span>}
       {error && <span role="alert" className="text-red-700">{error}</span>}

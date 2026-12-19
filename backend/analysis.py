@@ -141,6 +141,23 @@ async def _page_texts(doc: dict) -> tuple[dict[int, str], bool]:
         return texts, True
 
 
+def clean_imported(data: dict) -> dict:
+    """An imported analysis.json is untrusted: check the shape and fix types."""
+    if not isinstance(data, dict) or data.get("version") != 2 or not isinstance(data.get("overview"), dict):
+        raise AppError("LLM_JSON", "This is not a TLDR analysis.json (version 2).", 422)
+    result = repair(data)
+    for item in verify.iter_evidence(result):
+        rects = item.get("rects") if isinstance(item.get("rects"), list) else []
+        item.update(
+            page=_page(item.get("page")), quote=str(item.get("quote") or ""),
+            verified=item.get("verified") is True,
+            rects=[r for r in rects if isinstance(r, list) and len(r) == 4
+                   and all(isinstance(v, (int, float)) for v in r)])
+    result["validation"] = _dict(result.get("validation")) or {
+        "quotes_total": 0, "quotes_verified": 0, "steps_grounded": 0, "steps_total": 0}
+    return result
+
+
 async def analyze(doc: dict, timings: dict | None = None) -> tuple[dict, bool]:
     """Returns (analysis, complete). Only a complete analysis should be cached."""
     if len(doc["pages"]) > MAX_PAGES:

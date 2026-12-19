@@ -1,5 +1,6 @@
 """FastAPI app: routes only, logic lives in the modules."""
 import asyncio
+import json
 import logging
 from collections import defaultdict
 
@@ -13,6 +14,7 @@ import analysis
 import llm
 import pdf_utils
 import store
+import verify
 from pdf_utils import AppError
 
 log = logging.getLogger("uvicorn.error")
@@ -69,6 +71,22 @@ async def upload(file: UploadFile = File(...)):
         "cached": store.load_cache(doc["doc_id"]) is not None,
         "title_guess": doc["title_guess"],
     }
+
+
+@app.post("/api/import")
+async def import_analysis(data: dict, doc_id: str | None = None):
+    """doc_id (optional) is an open PDF: its quotes are then re-checked against that PDF."""
+    result = analysis.clean_imported(data)
+    new_id = store.doc_id_for(json.dumps(result, sort_keys=True).encode())
+    source = store.DOCS.get(doc_id or "")
+    if source and source["pdf_bytes"]:
+        texts = {p["page"]: p["text"] for p in source["pages"]}
+        verify.verify_analysis(result, source["pdf_bytes"], texts)
+        store.DOCS[new_id] = {**source, "doc_id": new_id}
+    else:
+        store.DOCS[new_id] = {"doc_id": new_id, "pdf_bytes": None, "pages": [], "scanned": False, "title_guess": result["title"]}
+    store.save_cache(new_id, result)  # POST /api/analyze/{new_id} now returns it, no key needed
+    return {"doc_id": new_id}
 
 
 @app.post("/api/analyze/{doc_id}")
