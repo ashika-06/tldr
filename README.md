@@ -116,4 +116,4 @@ See [CHANGES.md](CHANGES.md).
 | Pranathi | Upload, analysis, evidence checking | `main.py`, `pdf_utils.py`, `analysis.py`, `verify.py`, `store.py` |
 | Mitravinda | Model routing and voice assistant | `llm.py`, `groq_api.py`, `prompts.py`, `assist.py`, `VoiceAssistant`, `ExplainPanel`, `Answer`, `speech.js` |
 | Ashika | Workflow and trace | `tracing.py`, `tools.py`, `WorkflowPanel`, `StepNode`, `StepCard`, `graph.js`, `TracePanel`, `TraceCard` |
-| Shruthi | PDF viewer, equation, figure, validation | `visual.py`, `PdfPane`, `crop.js`, `UploadBar`, `OverviewPanel`, `EquationPanel`, `FigurePanel`, `ValidationPanel`, `eval/`, `tests/` |
+| Sai Shruthi | PDF viewer, equation, figure, validation | `visual.py`, `PdfPane`, `crop.js`, `UploadBar`, `OverviewPanel`, `EquationPanel`, `FigurePanel`, `ValidationPanel`, `eval/`, `tests/` |
