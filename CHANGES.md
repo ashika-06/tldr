@@ -1,6 +1,6 @@
 # Changes to the concept note
 
-The original features are kept: compact analysis, basic-to-advanced explanation, animated workflow, live voice bot,
+The original features are kept: compact analysis, basic-to-advanced explanation, animated workflow,
 math and diagrams.
 
 | Change | Why it improves the idea |
