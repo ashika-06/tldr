@@ -120,7 +120,7 @@ def call_json(parts: list, prompt: str, max_tokens: int = 8192) -> dict:
 def call_with_code(parts: list, prompt: str) -> tuple[dict, bool]:
     """Gemini code execution. Returns (data, computed). JSON mode cannot be combined with tools."""
     config = types.GenerateContentConfig(
-        temperature=0.2, max_output_tokens=8192,
+        temperature=0.2, max_output_tokens=32768,
         tools=[types.Tool(code_execution=types.ToolCodeExecution())])
     response = _generate([*parts, prompt], config)
     content = response.candidates[0].content if response.candidates else None
@@ -130,12 +130,12 @@ def call_with_code(parts: list, prompt: str) -> tuple[dict, bool]:
     return parse_json(texts[-1] if texts else ""), computed
 
 
-def _groq_json(prompt: str) -> dict:
+def _groq_json(prompt: str, effort: str = "low") -> dict:
     client = groq.Groq(api_key=os.getenv("GROQ_API_KEY"), timeout=TIMEOUT_S, max_retries=0)
     # WHY no SDK retry: on 429 it waits up to a minute; falling back to Gemini is faster.
     model = os.getenv("GROQ_MODEL") or "openai/gpt-oss-120b"
     # Low reasoning effort spends fewer of the per-minute tokens and answers sooner.
-    extra = {"reasoning_effort": "low"} if "gpt-oss" in model else {}
+    extra = {"reasoning_effort": effort} if "gpt-oss" in model else {}
     try:
         reply = client.chat.completions.create(
             model=model, **extra,
@@ -181,15 +181,18 @@ async def small_json(prompt: str) -> tuple[dict, str]:
     return await asyncio.to_thread(call_json, [], prompt), "gemini"
 
 
-async def code_json(prompt: str) -> tuple[dict, str, bool]:
+async def code_json(prompt: str, parts: list | None = None) -> tuple[dict, str, bool]:
     """trace / numerical examples. computed=False means the caller must label it "estimated"."""
     if key_present():
         try:
-            data, computed = await asyncio.to_thread(call_with_code, [], prompt)
+            data, computed = await asyncio.to_thread(call_with_code, parts or [], prompt)
             return data, "gemini", computed
         except AppError as exc:
-            if exc.code not in ("RATE_LIMIT", "TIMEOUT") or not _groq_usable(prompt):
+            # Groq cannot see images, and a safety refusal must not be retried elsewhere.
+            if parts or exc.code in ("SAFETY", "NO_KEY") or not _groq_usable(prompt):
                 raise
-    if not _groq_usable(prompt):
+            log.warning("Gemini code execution failed (%s), falling back to Groq", exc.code)
+    if parts or not _groq_usable(prompt):
         require_key()
-    return await asyncio.to_thread(_groq_json, prompt), "groq", False
+    # More reasoning here: low effort got simple matrix arithmetic wrong.
+    return await asyncio.to_thread(_groq_json, prompt, "medium"), "groq", False

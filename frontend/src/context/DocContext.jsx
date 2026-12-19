@@ -15,6 +15,7 @@ export function DocProvider({ children }) {
   const [tab, setTab] = useState('Overview')
   const [keyPresent, setKeyPresent] = useState(false) // false = view-only: LLM buttons disabled
   const [trace, setTrace] = useState(null) // last TraceResult, also shown by the workflow player
+  const [playRequest, setPlayRequest] = useState(0) // "Play trace" bumps this; the player starts
 
   // Everything tied to the previous paper must go when a new one is opened.
   function openDoc(next) {
@@ -24,6 +25,7 @@ export function DocProvider({ children }) {
     setHighlight(null)
     setCurrentStep(null)
     setTrace(null)
+    setPlayRequest(0)
     setPage(1)
   }
 
@@ -41,7 +43,7 @@ export function DocProvider({ children }) {
   const value = {
     doc, openDoc, analysis, setAnalysis, selection, setSelection, page, goToPage,
     highlight, showEvidence, currentStep, setCurrentStep, level, setLevel,
-    tab, setTab, keyPresent, setKeyPresent, trace, setTrace,
+    tab, setTab, keyPresent, setKeyPresent, trace, setTrace, playRequest, setPlayRequest,
   }
   return <DocContext.Provider value={value}>{children}</DocContext.Provider>
 }

@@ -16,6 +16,7 @@ import assist
 import llm
 import pdf_utils
 import store
+import tools
 import verify
 from pdf_utils import AppError
 
@@ -46,6 +47,17 @@ class ExplainBody(BaseModel):
     doc_id: str
     selection: Selection = Selection()
     level: str = "intermediate"
+
+
+class TraceBody(BaseModel):
+    doc_id: str
+    user_input: str
+
+
+class RegenerateBody(BaseModel):
+    doc_id: str
+    step_id: str
+    instruction: str = ""
 
 
 def error(status: int, code: str, message: str) -> JSONResponse:
@@ -133,3 +145,14 @@ async def ask(body: AskBody):
 @app.post("/api/explain")
 async def explain(body: ExplainBody):
     return await assist.explain(body.doc_id, body.selection.model_dump(), body.level)
+
+
+@app.post("/api/trace")
+async def trace(body: TraceBody):
+    return await tools.trace(body.doc_id, body.user_input)
+
+
+@app.post("/api/regenerate-step")
+async def regenerate_step(body: RegenerateBody):
+    async with locks[body.doc_id]:
+        return await tools.regenerate(body.doc_id, body.step_id, body.instruction)

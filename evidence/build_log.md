@@ -25,3 +25,18 @@ no speech / no recognition. API: an unanswerable question ("carbon footprint") w
 - Figure/equation (image) questions always go to Gemini (Groq has no image input): 15-33 s.
 - Some "paper" quotes in explanations fail verification and show as amber "?".
 - A backend restart loses uploaded PDFs: the next question says "Upload the PDF again".
+
+## P2 Workflow and Trace
+**Works (browser test):** dagre workflow with loop edges, step card with KaTeX and evidence, player with captions
+and speed, active node follows, "Ask about / Trace this step", regenerate (split 10 → 11 steps), trace cards,
+"Play trace", 2000-character limit.
+
+**Not yet proven:** a "computed" trace. Gemini code execution timed out or was overloaded on every try through the app,
+so results came from the Groq fallback, labelled "estimated".
+
+**Failures seen**
+- Gemini service trouble: 503 UNAVAILABLE and 504 DEADLINE_EXCEEDED on 3.8, 3.7 and 3.5 Flash. A six-token prompt took 81 s.
+- Groq fallback (low reasoning effort) gave a WRONG attention result, [[1,2],[3,4]] instead of [[1.66,2.66],[2.34,3.34]].
+  With medium effort the retest was correct. Estimated traces now carry a warning that the numbers may be wrong.
+- The model repeated workflow edges, giving duplicate React keys (fixed by de-duplicating).
+- `uvicorn --reload` sometimes hung on Windows and kept serving old code.

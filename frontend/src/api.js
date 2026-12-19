@@ -47,3 +47,9 @@ export const askQuestion = (body) => postJson('/ask', body)
 
 // POST /api/explain -> Answer + provider
 export const explainSelection = (body) => postJson('/explain', body)
+
+// POST /api/trace -> TraceResult + provider
+export const traceInput = (body) => postJson('/trace', body)
+
+// POST /api/regenerate-step -> {steps, edges, loops, validation}
+export const regenerateStep = (body) => postJson('/regenerate-step', body)
